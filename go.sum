@@ -1,4 +1,4 @@
-github.com/pachecot/angle v0.1.0 h1:hNcFBi3gJGT0EOuTB/KuACWC4iXU7GjO21SijzjFLsU=
-github.com/pachecot/angle v0.1.0/go.mod h1:UsI5dy0bY8rzAo5Oib1GAMey1MQrYv2Ywrzzq2l2DmQ=
-github.com/pachecot/julian v0.1.0 h1:MNLT+oWD3CVTyEt0vg6nreqGZE2QPW0vEkSPw+gHDjY=
-github.com/pachecot/julian v0.1.0/go.mod h1:9co3kiDSr5A0u18AjtzQhHFYefsuNvFiU3uizl8Xoq0=
+github.com/pachecot/angle v0.1.1 h1:Qzjhlpetiu1DIqM/YMwaD12iap3ERYhliXmkuZUNKiU=
+github.com/pachecot/angle v0.1.1/go.mod h1:UsI5dy0bY8rzAo5Oib1GAMey1MQrYv2Ywrzzq2l2DmQ=
+github.com/pachecot/julian v0.1.1 h1:1K6yFxd4iH2kcn5/OYadgTbZNBlsMwUR1HSZWgumCzo=
+github.com/pachecot/julian v0.1.1/go.mod h1:9co3kiDSr5A0u18AjtzQhHFYefsuNvFiU3uizl8Xoq0=
