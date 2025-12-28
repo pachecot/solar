@@ -23,52 +23,53 @@ const (
 	day_ns = day_s * 1_000_000_000
 )
 
-// SolarTime
-type SolarTime struct {
-
-	// Sunrise Time from midnight
-	Sunrise time.Duration
-
-	// Sunset Time from midnight
-	Sunset time.Duration
-}
-
-type GeoLocation struct {
+type Location struct {
 	Latitude  angle.Angle
 	Longitude angle.Angle
-}
-
-type LocalTime struct {
-	GeoLocation
-	JD julian.Date
+	// JD             julian.Date
+	TimeZoneOffset time.Duration
 }
 
 func dayDuration(day float64) time.Duration {
 	return time.Duration(day * day_ns)
 }
 
-// GeometricMeanLongitudeSun Geom Mean Longitude Sun (deg)
+// GeometricMeanLongitudeSun calculates the Geometric Mean Longitude of the Sun (deg)
+//
+// Note: The geometric mean longitude of the sun is an angular measurement
+// that represents the average position of the sun along the ecliptic plane,
+// assuming a circular orbit for simplification.
 func GeometricMeanLongitudeSun(jd julian.Date) angle.Angle {
 	jc := jd.Century()
 
 	return angle.Degrees(280.46646 + (36000.76983+0.0003032*jc)*jc).Mod()
 }
 
-// GeometricMeanAnomalySun Geom Mean Anomaly Sun (deg)
+// GeometricMeanAnomalySun calculates the Geometric Mean Anomaly of the Sun (deg)
+//
+// Note: The geometric mean anomaly of the sun is an angular measurement
+// that represents the position of the sun in its elliptical orbit around the Earth,
+// assuming a circular orbit for simplification.
 func GeometricMeanAnomalySun(jd julian.Date) angle.Angle {
 	jc := jd.Century()
 
 	return angle.Degrees(357.52911 + (35999.05029-0.0001537*jc)*jc)
 }
 
-// EccentricityEarthOrbit Eccentricity Earth Orbit
+// EccentricityEarthOrbit calculates the Eccentricity of Earth Orbit
+//
+// Note: The eccentricity of Earth's orbit is a measure of how much the orbit deviates from a perfect circle.
+// It affects the distance between the Earth and the Sun throughout the year, influencing seasonal variations.
 func EccentricityEarthOrbit(jd julian.Date) float64 {
 	jc := jd.Century()
 
 	return 0.016708634 - (0.000042037+0.0000001267*jc)*jc
 }
 
-// SunEquationOfCenter Sun Eq of Center
+// SunEquationOfCenter calculates the Sun's Equation of Center (deg)
+//
+// Note: The equation of center is the angular difference between the true anomaly
+// and the mean anomaly of the sun, accounting for the elliptical shape of Earth's orbit.
 func SunEquationOfCenter(jd julian.Date) float64 {
 	gmaSun := GeometricMeanAnomalySun(jd)
 	jc := jd.Century()
@@ -81,7 +82,10 @@ func SunEquationOfCenter(jd julian.Date) float64 {
 			0.000289
 }
 
-// SunTrueLongitude Sun True Long (deg)
+// SunTrueLongitude calculate the Sun's True Longitude (deg)
+//
+// Note: The true longitude of the sun is the angle between the vernal equinox
+// and the sun's actual position in its orbit around the Earth, measured along the ecliptic plane.
 func SunTrueLongitude(jd julian.Date) angle.Angle {
 	sunEOC := SunEquationOfCenter(jd)
 	gmlSun := GeometricMeanLongitudeSun(jd)
@@ -89,7 +93,10 @@ func SunTrueLongitude(jd julian.Date) angle.Angle {
 	return gmlSun + angle.Degrees(sunEOC)
 }
 
-// SunTrueAnomaly Sun True Anomaly (deg)
+// SunTrueAnomaly calculate the Sun's True Anomaly (deg)
+//
+// Note: The true anomaly of the sun is the angle between the direction of perihelion
+// and the current position of the sun as seen from Earth, measured at the focus of the elliptical orbit.
 func SunTrueAnomaly(jd julian.Date) angle.Angle {
 	sunEOC := SunEquationOfCenter(jd)
 	gmaSun := GeometricMeanAnomalySun(jd)
@@ -97,7 +104,10 @@ func SunTrueAnomaly(jd julian.Date) angle.Angle {
 	return gmaSun + angle.Degrees(sunEOC)
 }
 
-// SunRadiusVector Sun Radius Vector (AUs)
+// SunRadiusVector calculate the Sun's Radius Vector (AU)
+//
+// Note: The Sun's radius vector is the distance between the Earth and the Sun,
+// measured in Astronomical Units (AUs). It varies throughout the year due to the elliptical shape of Earth's orbit.
 func SunRadiusVector(jd julian.Date) float64 {
 	stAnomaly := SunTrueAnomaly(jd)
 	eeo := EccentricityEarthOrbit(jd)
@@ -105,7 +115,11 @@ func SunRadiusVector(jd julian.Date) float64 {
 	return (1.000001018 * (1 - eeo*eeo)) / (1 + eeo*stAnomaly.Cos())
 }
 
-// SunApparentLongitude Sun Apparent Longitude (deg)
+// SunApparentLongitude calculate the Sun's Apparent Longitude (deg)
+//
+// Note: The apparent longitude of the sun is the angle between the vernal equinox
+// and the sun's position in the sky, as observed from Earth, accounting for
+// the effects of nutation and aberration.
 func SunApparentLongitude(jd julian.Date) angle.Angle {
 	jc := jd.Century()
 	sunTL := SunTrueLongitude(jd)
@@ -113,14 +127,20 @@ func SunApparentLongitude(jd julian.Date) angle.Angle {
 	return angle.Degrees(sunTL.Degrees() - 0.00569 - 0.00478*angle.Degrees(125.04-1934.136*jc).Sin())
 }
 
-// MeanObliqueEcliptic Mean Oblique Ecliptic (deg)
+// MeanObliqueEcliptic calculate the Mean Obliquity of the Ecliptic (deg)
+//
+// Note: The mean obliquity of the ecliptic is the average angle between the Earth's equatorial plane
+// and the plane of the ecliptic, which is the apparent path of the sun across the sky over the course of a year.
 func MeanObliqueEcliptic(jd julian.Date) angle.Angle {
 	jc := jd.Century()
 
 	return angle.Degrees(23 + (26+(21.448-jc*(46.815+jc*(0.00059-jc*0.001813)))/60)/60)
 }
 
-// ObliqueCorr Oblique Corr (deg)
+// ObliqueCorr calculate the Obliquity Correction (deg)
+//
+// Note: The obliquity correction accounts for the slight variations in the Earth's axial tilt
+// over time, which affects the apparent position of the sun in the sky.
 func ObliqueCorr(jd julian.Date) angle.Angle {
 	jc := jd.Century()
 	moe := MeanObliqueEcliptic(jd)
@@ -136,7 +156,9 @@ func SunRightAscension(jd julian.Date) angle.Angle {
 	return angle.Atan2(oc.Cos()*sunAL.Sin(), sunAL.Cos())
 }
 
-// sunDeclination Sun Declination (deg)
+// SunDeclination calculates the Sun's Declination (deg)
+//
+// Note: The declination of the sun is the angle between the rays of the sun and the plane of the Earth's equator.
 func SunDeclination(jd julian.Date) angle.Angle {
 	oc := ObliqueCorr(jd)
 	sunAL := SunApparentLongitude(jd)
@@ -145,6 +167,10 @@ func SunDeclination(jd julian.Date) angle.Angle {
 }
 
 // FractionalYear Fractional Year
+//
+// Note: The fractional year is used in the calculation of the Equation of Time
+// and represents the position of the Earth in its orbit around the Sun,
+// normalized to a range from 0 to 1 over the course of a year.
 func FractionalYear(jd julian.Date) float64 {
 	oc := ObliqueCorr(jd)
 	x := (oc / 2).Tan()
@@ -153,6 +179,10 @@ func FractionalYear(jd julian.Date) float64 {
 
 // EquationOfTime the Equation of Time (EoT) calculation computes the difference between
 // apparent solar time and mean solar time.
+//
+// Note: The Equation of Time accounts for the eccentricity of Earth's orbit
+// and the axial tilt of the Earth, which cause variations in the solar time throughout the year.
+// The result is given as a time.Duration, representing the time difference.
 func EquationOfTime(jd julian.Date) time.Duration {
 
 	Y := FractionalYear(jd)
@@ -167,40 +197,53 @@ func EquationOfTime(jd julian.Date) time.Duration {
 		1.25*eccEO*eccEO*(2*gmaSun).Sin()).Duration()
 }
 
-func (lt LocalTime) localSolarNoon(tz_offset time.Duration) time.Duration {
-	return 12*time.Hour - lt.Longitude.Duration() - EquationOfTime(lt.JD) + tz_offset
+// solarNoon calculates the solar noon time as time.Duration
+// for the given location and julian date, adjusted for the provided timezone offset.
+func (loc Location) solarNoon(jd julian.Date) time.Duration {
+	return 12*time.Hour - loc.Longitude.Duration() - EquationOfTime(jd) + loc.TimeZoneOffset
 }
 
-// localHaSunrise calculates the hour angle at sunrise as time.Duration
+// sunriseHourAngle calculates the hour angle at sunrise as time.Duration
 // for the given location and julian date.
-func (lt LocalTime) localHaSunrise() time.Duration {
-	lat := lt.Latitude
-	sunDecl := SunDeclination(lt.JD)
-	return angle.Acos(angle.Degrees(90.833).Cos()/(lat.Cos()*sunDecl.Cos()) - lat.Tan()*sunDecl.Tan()).Duration()
+//
+// Note: The hour angle at sunrise is the angular distance the Earth must rotate
+// for the sun to reach the horizon, which is used to calculate sunrise and sunset times.
+func (loc Location) sunriseHourAngle(jd julian.Date) angle.Angle {
+	lat := loc.Latitude
+	sunDecl := SunDeclination(jd)
+	return angle.Acos(angle.Degrees(90.833).Cos()/(lat.Cos()*sunDecl.Cos()) - lat.Tan()*sunDecl.Tan())
 }
 
-func (lt LocalTime) SolarTime(tz_offset time.Duration) SolarTime {
+// SunTimes calculates the solar time (sunrise and sunset) for the given
+// location and julian date, adjusted for the provided timezone offset.
+//
+// Note: The timezone offset should be provided as a time.Duration representing
+// the difference from UTC (e.g., for UTC+2, use 2*time.Hour).
+func (loc Location) SunTimes(jd julian.Date) (time.Duration, time.Duration) {
 
-	solarNoon := lt.localSolarNoon(tz_offset)
-	haSunrise := lt.localHaSunrise()
+	solarNoon := loc.solarNoon(jd)
+	haSunrise := loc.sunriseHourAngle(jd)
+	timeOffset := haSunrise.Duration()
 
-	return SolarTime{
-		Sunrise: solarNoon - haSunrise,
-		Sunset:  solarNoon + haSunrise,
-	}
+	return solarNoon - timeOffset, solarNoon + timeOffset
 }
 
 // TrueSolarTime calculates the True Solar Time (TST) from the local solar time (duration since midnight)
-func (lt LocalTime) TrueSolarTime() time.Duration {
-	eot := EquationOfTime(lt.JD)
-	tod := dayDuration(lt.JD.Time() + 0.5)
+//
+// Note: True Solar Time is the time based on the actual position of the sun in the sky,
+// which can differ from standard clock time due to the equation of time and the observer's longitude.
+func (loc Location) TrueSolarTime(jd julian.Date) time.Duration {
+	eot := EquationOfTime(jd)
+	tod := dayDuration(jd.Time() + 0.5)
 
-	return tod + eot + lt.Longitude.Duration()
+	return tod + eot + loc.Longitude.Duration()
 }
 
 // HourAngle calculates the Hour Angle (deg) from the true solar time
-func (lt LocalTime) HourAngle() angle.Angle {
-	tst := lt.TrueSolarTime()
+//
+// Note: Hour angle is the measure of time since solar noon, expressed in angular measurement (degrees).
+func (loc Location) HourAngle(jd julian.Date) angle.Angle {
+	tst := loc.TrueSolarTime(jd)
 	deg := angle.Minutes(tst.Minutes())
 
 	if tst < 0 {
@@ -209,25 +252,34 @@ func (lt LocalTime) HourAngle() angle.Angle {
 	return deg - angle.Degrees(180)
 }
 
-// SolarZenithAngle Solar Zenith Angle (deg)
-func (lt LocalTime) SolarZenithAngle() angle.Angle {
-	ha := lt.HourAngle()
-	sunDecl := SunDeclination(lt.JD)
-	lat := lt.Latitude
+// SolarZenith calculates the Solar Zenith Angle
+//
+// Note: Zenith angle is the angle between the vertical and the line to the sun.
+func (loc Location) SolarZenith(jd julian.Date) angle.Angle {
+	ha := loc.HourAngle(jd)
+	sunDecl := SunDeclination(jd)
+	lat := loc.Latitude
 
 	return angle.Acos(lat.Sin()*sunDecl.Sin() + lat.Cos()*sunDecl.Cos()*ha.Cos())
 }
 
-// SolarElevationAngle Solar Elevation Angle (deg)
-func (lt LocalTime) SolarElevationAngle() angle.Angle {
-	return angle.Degrees(90) - lt.SolarZenithAngle()
+// SolarElevation calculates the Solar Elevation Angle
+//
+// Note: Elevation angle is the angle between the horizon and the line to the sun.
+func (loc Location) SolarElevation(jd julian.Date) angle.Angle {
+	return angle.Degrees(90) - loc.SolarZenith(jd)
 }
 
 // ApproxAtmosphericRefraction Approx Atmospheric Refraction (deg)
-func (lt LocalTime) ApproxAtmosphericRefraction() angle.Angle {
+//
+// This function estimates the atmospheric refraction based on the solar elevation angle.
+// The refraction is given in degrees and is added to the solar elevation angle
+// to correct for the bending of light as it passes through the Earth's atmosphere.
+// The approximation is based on standard atmospheric conditions.
+func (loc Location) ApproxAtmosphericRefraction(jd julian.Date) angle.Angle {
 	const sec_deg = 3600
 
-	se := lt.SolarElevationAngle()
+	se := loc.SolarElevation(jd)
 	switch {
 	case se > angle.Degrees(85):
 		return 0
@@ -244,30 +296,34 @@ func (lt LocalTime) ApproxAtmosphericRefraction() angle.Angle {
 	}
 }
 
-// SolarElevationCorrected Solar Elevation corrected for atm refraction (deg)
-func (lt LocalTime) SolarElevationCorrected() angle.Angle {
-	seAngle := lt.SolarElevationAngle()
-	approxAtRef := lt.ApproxAtmosphericRefraction()
+// SolarElevationCorrected calculates the Solar Elevation Angle corrected for atmospheric refraction
+//
+// Note: This function adjusts the solar elevation angle by adding an approximation
+// of atmospheric refraction, providing a more accurate representation of the sun's position
+// as observed from the Earth's surface.
+func (loc Location) SolarElevationCorrected(jd julian.Date) angle.Angle {
+	seAngle := loc.SolarElevation(jd)
+	approxAtRef := loc.ApproxAtmosphericRefraction(jd)
 
 	return seAngle + approxAtRef
 }
 
-// SolarAzimuthAngle Solar Azimuth Angle (deg cw from N)
+// SolarAzimuth Solar Azimuth Angle (deg cw from N)
 //
 // Note: Azimuth angle is calculated from north (0 degrees) clockwise to south (180 degrees)
 // and back to north (360 degrees).
-func (lt LocalTime) SolarAzimuthAngle() angle.Angle {
+func (loc Location) SolarAzimuth(jd julian.Date) angle.Angle {
 
-	lat := lt.Latitude
-	ha := lt.HourAngle()
-	solarZA := lt.SolarZenithAngle()
-	sunDecl := SunDeclination(lt.JD)
+	latitude := loc.Latitude
+	ha := loc.HourAngle(jd)
+	zenith := loc.SolarZenith(jd)
+	declination := SunDeclination(jd)
 
-	az := angle.Acos((lat.Sin()*solarZA.Cos() - sunDecl.Sin()) / (lat.Cos() * solarZA.Sin())).Degrees()
+	azimuth := angle.Acos((latitude.Sin()*zenith.Cos() - declination.Sin()) / (latitude.Cos() * zenith.Sin())).Degrees()
 	if ha > 0 {
-		az = az + 180
+		azimuth = azimuth + 180
 	} else {
-		az = 540 - az
+		azimuth = 540 - azimuth
 	}
-	return angle.Degrees(az).Mod()
+	return angle.Degrees(azimuth).Mod()
 }

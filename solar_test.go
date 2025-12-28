@@ -11,6 +11,12 @@ import (
 
 const epsilon = 0.000000001
 
+const (
+	// Constitution Marina, Constitution Plaza, Boston, MA 02129, United States of America
+	latitude  = 42.37
+	longitude = -71.03
+)
+
 func equalFloat(got, want float64) bool {
 	if got == want {
 		return true
@@ -158,7 +164,7 @@ func TestSunTrueAnomaly(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := SunTrueAnomaly(tt.args.jd); !tt.want.Equal(got) {
-				t.Errorf("SunTrueAnomaly() = %v, want %v", got, tt.want)
+				t.Errorf("SunTrueAnomaly() = %v, want %v", got.Degrees(), tt.want.Degrees())
 			}
 		})
 	}
@@ -329,13 +335,15 @@ func TestEquationOfTime(t *testing.T) {
 }
 
 func TestLocalSolarTime(t *testing.T) {
-	loc := GeoLocation{
-		Longitude: angle.Degrees(-71.72058014708868),
-		Latitude:  angle.Degrees(42.529921643109844),
-	}
+	Latitude := angle.Degrees(latitude)
+	Longitude := angle.Degrees(longitude)
 	type args struct {
-		lt        LocalTime
-		tz_offset time.Duration
+		lt Location
+		jd julian.Date
+	}
+	type SolarTime struct {
+		Sunrise time.Duration
+		Sunset  time.Duration
 	}
 	tests := []struct {
 		name string
@@ -344,227 +352,182 @@ func TestLocalSolarTime(t *testing.T) {
 	}{
 		{
 			"1",
-			args{LocalTime{loc, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local)}, -5 * time.Hour},
-			SolarTime{daysDuration(0.30324335272), daysDuration(0.68329110280)},
+			args{Location{Latitude, Longitude, -5 * time.Hour}, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local)},
+			SolarTime{daysDuration(0.30096207), daysDuration(0.68173583)},
 		},
 		{
 			"2",
-			args{LocalTime{loc, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local)}, -5 * time.Hour},
-			SolarTime{daysDuration(0.29244698555), daysDuration(0.70814717658)},
+			args{Location{Latitude, Longitude, -5 * time.Hour}, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local)},
+			SolarTime{daysDuration(0.290277181), daysDuration(0.70648042)},
 		},
 		{
 			"3",
-			args{LocalTime{loc, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local)}, -5 * time.Hour},
-			SolarTime{daysDuration(0.26471508172), daysDuration(0.73399242402)},
+			args{Location{Latitude, Longitude, -5 * time.Hour}, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local)},
+			SolarTime{daysDuration(0.26270102), daysDuration(0.73216993)},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := tt.args.lt.SolarTime(tt.args.tz_offset)
-			// if !equalDuration(got.Noon, tt.want.Noon) {
-			// 	t.Errorf("LocalSolarTime().Noon = %v, want %v", got.Noon, tt.want.Noon)
-			// }
-			if !equalDuration(got.Sunrise, tt.want.Sunrise) {
-				t.Errorf("LocalSolarTime().Sunrise = %v, want %v", got.Sunrise, tt.want.Sunrise)
+			sunrise, sunset := tt.args.lt.SunTimes(tt.args.jd)
+			if !equalDuration(sunrise, tt.want.Sunrise) {
+				t.Errorf("LocalSolarTime().Sunrise = %v, want %v", sunrise.Hours()/24, tt.want.Sunrise.Hours()/24)
 			}
-			if !equalDuration(got.Sunset, tt.want.Sunset) {
-				t.Errorf("LocalSolarTime().Sunset = %v, want %v", got.Sunset, tt.want.Sunset)
+			if !equalDuration(sunset, tt.want.Sunset) {
+				t.Errorf("LocalSolarTime().Sunset = %v, want %v", sunset.Hours()/24, tt.want.Sunset.Hours()/24)
 			}
-			// if !equalDuration(got.Duration, tt.want.Duration) {
-			// 	t.Errorf("LocalSolarTime().Duration = %v, want %v", got.Duration, tt.want.Duration)
-			// }
-			// length := got.Sunset - got.Sunrise
-			// noon := got.Sunrise + length/2
-			// if !equalDuration(got.Noon, noon) {
-			// 	t.Errorf("Noon should be between sunrise and sunset = %v, want %v", got.Noon, noon)
-			// }
-			// if !equalDuration(got.Duration, length) {
-			// 	t.Errorf("Duration should be the time between sunrise and sunset = %v, want %v", got.Duration, length)
-			// }
 		})
 	}
 }
 
 func TestTrueSolarTime(t *testing.T) {
-	loc := GeoLocation{
-		Latitude:  angle.Degrees(42.529921643109844),
-		Longitude: angle.Degrees(-71.72058014708868),
-	}
+	Latitude := angle.Degrees(latitude)
+	Longitude := angle.Degrees(longitude)
 	tests := []struct {
 		name string
-		args LocalTime
+		loc  Location
+		jd   julian.Date
 		want time.Duration
 	}{
-		{"1", LocalTime{loc, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local)}, minutesDuration(729.695192022)},
-		{"2", LocalTime{loc, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local)}, minutesDuration(719.572203269)},
-		{"3", LocalTime{loc, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local)}, minutesDuration(720.930595866)},
+		{"1", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local), minutesDuration(732.457512834)},
+		{"2", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local), minutesDuration(722.334524081)},
+		{"3", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local), minutesDuration(723.692916678)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.args.TrueSolarTime(); !equalDuration(got, tt.want) {
-				t.Errorf("TrueSolarTime() = %v, want %v", got, tt.want)
+			if got := tt.loc.TrueSolarTime(tt.jd); !equalDuration(got, tt.want) {
+				t.Errorf("TrueSolarTime() = %v, want %v", got.Minutes(), tt.want.Minutes())
 			}
 		})
 	}
 }
 
 func TestHourAngle(t *testing.T) {
-	loc := GeoLocation{
-		Latitude:  angle.Degrees(42.529921643109844),
-		Longitude: angle.Degrees(-71.72058014708868),
-	}
-	type args struct {
-		loc GeoLocation
-		jd  julian.Date
-	}
+	Latitude := angle.Degrees(latitude)
+	Longitude := angle.Degrees(longitude)
 	tests := []struct {
 		name string
-		args LocalTime
+		loc  Location
+		jd   julian.Date
 		want angle.Angle
 	}{
-		{"1", LocalTime{loc, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(2.4237980055)},
-		{"2", LocalTime{loc, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(-0.1069491828)},
-		{"3", LocalTime{loc, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(0.2326489664)},
+		{"1", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local), angle.Degrees(3.1143782085)},
+		{"2", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local), angle.Degrees(0.5836310202)},
+		{"3", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local), angle.Degrees(0.9232291694)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.args.HourAngle(); !tt.want.Equal(got) {
-				t.Errorf("HourAngle() = %v, want %v", got, tt.want)
+			if got := tt.loc.HourAngle(tt.jd); !tt.want.Equal(got) {
+				t.Errorf("HourAngle() = %v, want %v", got.Degrees(), tt.want.Degrees())
 			}
 		})
 	}
 }
 
 func TestSolarZenithAngle(t *testing.T) {
-	loc := GeoLocation{
-		Latitude:  angle.Degrees(42.529921643109844),
-		Longitude: angle.Degrees(-71.72058014708868),
-	}
-	type args struct {
-		loc GeoLocation
-		jd  julian.Date
-	}
+	Latitude := angle.Degrees(latitude)
+	Longitude := angle.Degrees(longitude)
 	tests := []struct {
 		name string
-		args LocalTime
+		loc  Location
+		jd   julian.Date
 		want angle.Angle
 	}{
-		{"1", LocalTime{loc, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(65.57075050)},
-		{"2", LocalTime{loc, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(59.64121094)},
-		{"3", LocalTime{loc, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(49.75331556)},
+		{"1", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local), angle.Degrees(65.43592398)},
+		{"2", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local), angle.Degrees(59.48364422)},
+		{"3", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local), angle.Degrees(49.60010062)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.args.SolarZenithAngle(); !tt.want.Equal(got) {
-				t.Errorf("SolarZenithAngle() = %v, want %v", got, tt.want)
+			if got := tt.loc.SolarZenith(tt.jd); !tt.want.Equal(got) {
+				t.Errorf("SolarZenithAngle() = %v, want %v", got.Degrees(), tt.want.Degrees())
 			}
 		})
 	}
 }
 
 func TestSolarElevationAngle(t *testing.T) {
-	loc := GeoLocation{
-		Latitude:  angle.Degrees(42.529921643109844),
-		Longitude: angle.Degrees(-71.72058014708868),
-	}
-	type args struct {
-		loc GeoLocation
-		jd  julian.Date
-	}
+	Latitude := angle.Degrees(latitude)
+	Longitude := angle.Degrees(longitude)
 	tests := []struct {
 		name string
-		args LocalTime
+		loc  Location
+		jd   julian.Date
 		want angle.Angle
 	}{
-		{"1", LocalTime{loc, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(24.42924950)},
-		{"2", LocalTime{loc, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(30.35878906)},
-		{"3", LocalTime{loc, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(40.24668444)},
+		{"1", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local), angle.Degrees(24.56407602)},
+		{"2", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local), angle.Degrees(30.51635578)},
+		{"3", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local), angle.Degrees(40.39989938)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.args.SolarElevationAngle(); !tt.want.Equal(got) {
-				t.Errorf("SolarElevationAngle() = %v, want %v", got, tt.want)
+			if got := tt.loc.SolarElevation(tt.jd); !tt.want.Equal(got) {
+				t.Errorf("SolarElevationAngle() = %v, want %v", got.Degrees(), tt.want.Degrees())
 			}
 		})
 	}
 }
 
 func TestApproxAtmosphericRefraction(t *testing.T) {
-	loc := GeoLocation{
-		Latitude:  angle.Degrees(42.529921643109844),
-		Longitude: angle.Degrees(-71.72058014708868),
-	}
-	type args struct {
-		loc GeoLocation
-		jd  julian.Date
-	}
+	Latitude := angle.Degrees(latitude)
+	Longitude := angle.Degrees(longitude)
 	tests := []struct {
 		name string
-		args LocalTime
+		loc  Location
+		jd   julian.Date
 		want angle.Angle
 	}{
-		{"1", LocalTime{loc, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(0.03532353)},
-		{"2", LocalTime{loc, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(0.02745704)},
-		{"3", LocalTime{loc, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(0.01903426)},
+		{"1", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local), angle.Degrees(0.03510644)},
+		{"2", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local), angle.Degrees(0.02728591)},
+		{"3", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local), angle.Degrees(0.01893171)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.args.ApproxAtmosphericRefraction(); !tt.want.Equal(got) {
-				t.Errorf("ApproxAtmosphericRefraction() = %v, want %v", got, tt.want)
+			if got := tt.loc.ApproxAtmosphericRefraction(tt.jd); !tt.want.Equal(got) {
+				t.Errorf("ApproxAtmosphericRefraction() = %v, want %v", got.Degrees(), tt.want.Degrees())
 			}
 		})
 	}
 }
 
 func TestSolarElevationCorrected(t *testing.T) {
-	loc := GeoLocation{
-		Latitude:  angle.Degrees(42.529921643109844),
-		Longitude: angle.Degrees(-71.72058014708868),
-	}
-	type args struct {
-		loc GeoLocation
-		jd  julian.Date
-	}
+	Latitude := angle.Degrees(latitude)
+	Longitude := angle.Degrees(longitude)
 	tests := []struct {
 		name string
-		args LocalTime
+		loc  Location
+		jd   julian.Date
 		want angle.Angle
 	}{
-		{"1", LocalTime{loc, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(24.46457303)},
-		{"2", LocalTime{loc, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(30.38624610)},
-		{"3", LocalTime{loc, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(40.26571869)},
+		{"1", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local), angle.Degrees(24.59918245)},
+		{"2", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local), angle.Degrees(30.54364168)},
+		{"3", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local), angle.Degrees(40.41883108)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.args.SolarElevationCorrected(); !tt.want.Equal(got) {
-				t.Errorf("SolarElevationCorrected() = %v, want %v", got, tt.want)
+			if got := tt.loc.SolarElevationCorrected(tt.jd); !tt.want.Equal(got) {
+				t.Errorf("SolarElevationCorrected() = %v, want %v", got.Degrees(), tt.want.Degrees())
 			}
 		})
 	}
 }
 
 func TestSolarAzimuthAngle(t *testing.T) {
-	loc := GeoLocation{
-		Latitude:  angle.Degrees(42.529921643109844),
-		Longitude: angle.Degrees(-71.72058014708868),
-	}
-	type args struct {
-		loc GeoLocation
-		jd  julian.Date
-	}
+	Latitude := angle.Degrees(latitude)
+	Longitude := angle.Degrees(longitude)
 	tests := []struct {
 		name string
-		args LocalTime
+		loc  Location
+		jd   julian.Date
 		want angle.Angle
 	}{
-		{"1", LocalTime{loc, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(182.450473417)},
-		{"2", LocalTime{loc, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(179.881541527)},
-		{"3", LocalTime{loc, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local)}, angle.Degrees(180.302387420)},
+		{"1", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 1, 1, 12, 0, 0, 0, time.Local), angle.Degrees(183.152048768)},
+		{"2", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 2, 1, 12, 0, 0, 0, time.Local), angle.Degrees(180.647486130)},
+		{"3", Location{Latitude, Longitude, 0}, julian.NewDate(2020, 3, 1, 12, 0, 0, 0, time.Local), angle.Degrees(181.202735412)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.args.SolarAzimuthAngle(); !tt.want.Equal(got) {
-				t.Errorf("SolarAzimuthAngle() = %v, want %v", got, tt.want)
+			if got := tt.loc.SolarAzimuth(tt.jd); !tt.want.Equal(got) {
+				t.Errorf("SolarAzimuthAngle() = %v, want %v", got.Degrees(), tt.want.Degrees())
 			}
 		})
 	}
